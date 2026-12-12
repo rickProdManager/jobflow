@@ -27,7 +27,9 @@ function syncStateFromUrl() {
   state.analyticsChart = validAnalyticsChart(params.get("chart"));
   state.flowMapLayout = validFlowMapLayout(params.get("flowLayout"));
   state.flowMapPrivacyMode = params.get("flowPrivacy") === "aliases";
+  state.flowMapView = validFlowMapView(params.get("flowView"));
   state.timelineStatusFilter = validTimelineStatus(params.get("timelineStatus"));
+  state.timelineSort = validTimelineSort(params.get("timelineSort"));
   state.timelinePage = validTimelinePage(params.get("timelinePage"));
 }
 
@@ -69,6 +71,7 @@ function appUrlFromState() {
     if (state.analyticsChart !== "flow") params.set("chart", state.analyticsChart);
     if (state.activeView === "analytics") {
       if (state.timelineStatusFilter !== "all") params.set("timelineStatus", state.timelineStatusFilter);
+      if (state.timelineSort !== "latest-activity") params.set("timelineSort", state.timelineSort);
       if (state.timelinePage > 0) params.set("timelinePage", String(state.timelinePage));
     }
     if (state.activeView === "flow-map" && state.flowMapLayout !== "fit") {
@@ -76,6 +79,9 @@ function appUrlFromState() {
     }
     if (state.activeView === "flow-map" && state.flowMapPrivacyMode) {
       params.set("flowPrivacy", "aliases");
+    }
+    if (state.activeView === "flow-map" && state.flowMapView !== "flow") {
+      params.set("flowView", state.flowMapView);
     }
   }
 
@@ -96,7 +102,9 @@ function routePayload() {
     analyticsChart: state.analyticsChart,
     flowMapLayout: state.flowMapLayout,
     flowMapPrivacyMode: state.flowMapPrivacyMode,
+    flowMapView: state.flowMapView,
     timelineStatusFilter: state.timelineStatusFilter,
+    timelineSort: state.timelineSort,
     timelinePage: state.timelinePage,
   };
 }
@@ -134,8 +142,16 @@ function validFlowMapLayout(value) {
   return ["fit", "review"].includes(value) ? value : "fit";
 }
 
+function validFlowMapView(value) {
+  return ["flow", "interview-timeline"].includes(value) ? value : "flow";
+}
+
 function validTimelineStatus(value) {
   return ["all", "in-progress", "rejected", "abandoned"].includes(value) ? value : "all";
+}
+
+function validTimelineSort(value) {
+  return ["latest-activity", "first-applied", "most-interviews"].includes(value) ? value : "latest-activity";
 }
 
 function validTimelinePage(value) {

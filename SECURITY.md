@@ -16,6 +16,7 @@ Current protections include:
 - **mandatory TOTP two-factor authentication** (RFC 6238) on every unlock
 - **tamper-evident, hash-chained audit ledger** of every privileged read and write
 - server-side session records with `HttpOnly` same-site cookies
+- rolling 24-hour idle expiration for authenticated sessions
 - same-origin checks for state-changing requests
 - static file allowlisting
 - blocked static access to private runtime data under `data/`

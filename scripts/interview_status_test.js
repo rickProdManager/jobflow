@@ -86,6 +86,46 @@ assert.equal(
   "Interview completed",
   "a completed scheduled interview must use the completed display label",
 );
+assert.equal(
+  sandbox.applicationFlowRoute(application).find((step) => step.id === "in_progress").label,
+  "Advanced to initial screening",
+  "the Flow map must describe this as a cumulative advancement, not a current in-progress state",
+);
+const rejectedInterviewApplication = {
+  ...application,
+  id: "rejected-interview",
+  stage: "Rejected",
+};
+const rejectedInterview = {
+  ...scheduledInterview,
+  id: "rejected-interview-scheduled",
+  applicationId: rejectedInterviewApplication.id,
+};
+const rejection = {
+  id: "rejected-interview-outcome",
+  applicationId: rejectedInterviewApplication.id,
+  type: "rejected",
+  occurredAt: "2026-11-10",
+  createdAt: "2026-11-10T12:00:00Z",
+};
+const awaitingApplication = {
+  ...application,
+  id: "awaiting-application",
+};
+sandbox.__flowCountApplications = [application, rejectedInterviewApplication, awaitingApplication];
+sandbox.__flowCountEvents = [scheduledInterview, rejectedInterview, rejection];
+vm.runInContext("state.applications = __flowCountApplications; state.events = __flowCountEvents;", sandbox);
+const cumulativeFlow = sandbox.buildApplicationFlow(sandbox.__flowCountApplications);
+assert.equal(
+  cumulativeFlow.nodes.find((node) => node.id === "in_progress").value,
+  2,
+  "initial screening must cumulatively include both active and terminal interview processes",
+);
+assert.equal(
+  sandbox.applicationFlowRoute(awaitingApplication).some((step) => step.id === "in_progress"),
+  false,
+  "applications without a recorded interview must remain at Submitted",
+);
 const laterInterview = {
   ...scheduledInterview,
   id: "later-interview",
@@ -121,6 +161,11 @@ assert.equal(
   sandbox.applicationFlowRoute(application).some((step) => step.phase === "interview"),
   false,
   "cancelled interviews must not create Flow map interview steps",
+);
+assert.equal(
+  sandbox.applicationFlowRoute(application).some((step) => step.id === "in_progress"),
+  false,
+  "a cancelled interview must not advance an application to initial screening",
 );
 
 console.log("Interview status test passed");

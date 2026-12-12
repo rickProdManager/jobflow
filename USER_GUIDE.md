@@ -67,14 +67,16 @@ Use **Delete** carefully. Deleting an application also deletes its activities. T
 
 ## 5. Read Analytics and the Flow map
 
-**Analytics** summarizes stages, application paths, salary ranges, document coverage, submission trends, and per-application timelines.
+**Analytics** summarizes stages, application paths, salary ranges, document coverage, submission trends, current pipeline inventory, aging, source effectiveness, stage timing, and per-application timelines.
 
-Choose **Open full map** to review the visual Flow map. Each route represents one application: it begins with the application path, continues through submission and active work, then shows interview rounds and an outcome when one is recorded.
+Choose **Open full map** to review the visual Flow map. Each route represents one application: it begins with the application path, continues through submission and an **Advanced to initial screening** transition, then shows interview rounds and an outcome when one is recorded. **Advanced to initial screening** is a cumulative count of applications with at least one recorded, non-cancelled interview, including processes later rejected or abandoned. In **Fit to one page** mode, choose **Download PNG** to save the displayed map as an image. The image uses the visible setting for either full company names or Company aliases and is generated locally on your computer.
 
 The full map offers two layouts:
 
 - **Fit to one page**: best for a complete screenshot, printout, or presentation.
 - **Scrollable review**: best for inspecting a larger pipeline closely.
+
+Use the **Interview timeline** option to see one route per application with recorded interview activity. It begins with the application-submission date, shows the planned date for every interview, displays the elapsed process duration, and adds a dated **Rejected** or **Abandoned** endpoint when that activity is recorded. The same Company aliases setting applies to this view.
 
 Before sharing a map publicly, choose **Company aliases**. This replaces company and role labels with stable aliases such as Company A, Company B, and Company AA. Review the entire image before publishing because that setting protects map labels, not content outside the map.
 
@@ -85,7 +87,8 @@ Before sharing a map publicly, choose **Company aliases**. This replaces company
 - **Interviewed** means the planned interview date has passed, a manual completion was recorded, or the application moved to a later interview or offer stage. Cancelled interviews do not count as completed.
 - **Age metrics** show how long active applications have been open and quiet.
 - **Activity cadence** measures time between recorded activities.
-- **Application timelines** show one readable route per application, using the planned date under scheduled interview points.
+- **Application timelines** show one readable route per application, using the planned date under scheduled interview points. Choose Latest activity, First applied, or Most interviews to sort them.
+- **Interview timeline** shows only processes with recorded interview activity, starting from application submission and including any dated rejection or abandonment outcome.
 - **Submissions by week** keeps every weekly count while showing a readable subset of date labels on crowded charts.
 
 ## 6. Back up your data

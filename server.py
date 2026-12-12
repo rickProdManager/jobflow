@@ -98,7 +98,7 @@ TOTP_ACCOUNT = "local-operator"
 AUDIT_GENESIS = "0" * 64
 AUDIT_ACTOR = "local-operator"
 
-SESSION_IDLE_TIMEOUT = timedelta(hours=4)
+SESSION_IDLE_TIMEOUT = timedelta(hours=24)
 
 # In-memory login throttling for this server process. It slows repeated bad
 # attempts without storing additional private data on disk.

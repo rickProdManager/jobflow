@@ -115,8 +115,10 @@ Stop the server with `Ctrl-C` in the terminal where it is running.
 │   ├── storage.js          # API client, import/export, uploads
 │   └── views.js            # Main UI rendering
 ├── scripts/
+│   ├── analytics_test.js   # Lifecycle and interview-timeline analytics checks
+│   ├── flow_map_png_export_test.js # Flow-map PNG helper checks
 │   ├── smoke_test.py       # Isolated startup/auth/API smoke test
-│   └── security_stress.py  # Local security/stress checks
+│   └── interview_status_test.js # Interview lifecycle checks
 └── data/                   # Private local runtime data; do not commit
 ```
 

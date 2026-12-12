@@ -30,7 +30,7 @@ import server  # noqa: E402
 TEST_PASSWORD = "this is a local test passphrase"
 TIMEOUT = 5
 AUTH_IDLE_TIMEOUT_SECONDS = int(server.SESSION_IDLE_TIMEOUT.total_seconds())
-PUBLIC_SESSION_IDLE_TIMEOUT_SECONDS = 4 * 60 * 60
+PUBLIC_SESSION_IDLE_TIMEOUT_SECONDS = 24 * 60 * 60
 
 
 class SmokeTestError(Exception):
@@ -77,12 +77,12 @@ def configure_temp_database(tmp):
 def assert_public_session_timeout_defaults():
     expect(
         AUTH_IDLE_TIMEOUT_SECONDS == PUBLIC_SESSION_IDLE_TIMEOUT_SECONDS,
-        "Public source must retain its four-hour session idle timeout.",
+        "Public source must retain its 24-hour session idle timeout.",
     )
     config_source = (ROOT / "js" / "config.js").read_text(encoding="utf-8")
     expect(
-        "const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS = 4 * 60 * 60;" in config_source,
-        "Public client fallback must retain its four-hour session idle timeout.",
+        "const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS = 24 * 60 * 60;" in config_source,
+        "Public client fallback must retain its 24-hour session idle timeout.",
     )
 
 

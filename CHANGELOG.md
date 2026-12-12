@@ -6,6 +6,22 @@ This project tracks changes by date because the public `main` branch is the acti
 
 Version labels are human-readable project milestones. GitHub releases or tags are optional.
 
+## 2026-12-12
+
+### Changed
+
+- Correct **Advanced to initial screening** so it cumulatively counts every application with a recorded, non-cancelled interview, including processes later rejected or abandoned.
+- Add lifecycle-based Analytics panels for current pipeline inventory, aging, source effectiveness, and stage timing.
+- Add Application timeline sorting and an Interview timeline that shows application, interview, and recorded rejection or abandonment dates.
+- Add an **Interview timeline** map option with full-name and Company-alias modes, local PNG export, and process-duration labels.
+- Set the public app's rolling idle-lock timeout to 24 hours.
+
+## 2026-12-10
+
+### Added
+
+- Add a local-only **Download PNG** action for the one-page Flow map. The exported image matches the current company-name or alias setting and never uploads tracker data.
+
 ## 2026-11-09
 
 ### Changed

@@ -16,6 +16,7 @@ function renderAnalytics() {
   const tailoredDocs = apps.filter((app) => app.tailoredDocuments).length;
   const cadence = pipelineCadenceMetrics(apps);
   const salary = salaryAnalytics(apps);
+  const privateAnalytics = privateAnalyticsMetrics(apps);
 
   document.getElementById("analyticsView").innerHTML = `
     <div class="page-header">
@@ -51,6 +52,43 @@ function renderAnalytics() {
       </div>
     </div>
     <div class="layout-grid analytics-grid">
+      <div class="panel panel-wide private-analytics-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>Current pipeline</h3>
+            <p class="meta">Every selected application appears once, in its current state.</p>
+          </div>
+          <span class="analytics-total-badge">${apps.length} total</span>
+        </div>
+        ${renderPipelineFunnel(privateAnalytics.inventory, apps.length)}
+      </div>
+      <div class="panel private-analytics-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>Active pipeline aging</h3>
+            <p class="meta">Time since submission for applications that still need attention.</p>
+          </div>
+        </div>
+        ${renderPipelineAging(privateAnalytics.aging)}
+      </div>
+      <div class="panel private-analytics-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>Stage timing</h3>
+            <p class="meta">Elapsed time among applications that reached the recorded milestone.</p>
+          </div>
+        </div>
+        ${renderStageTiming(privateAnalytics.timing)}
+      </div>
+      <div class="panel panel-wide private-analytics-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>Source effectiveness</h3>
+            <p class="meta">Interview and active-pipeline rates by application path.</p>
+          </div>
+        </div>
+        ${renderSourceEffectiveness(privateAnalytics.sources)}
+      </div>
       <div class="panel">
         <div class="panel-heading">
           <h3>${analyticsChartTitle()}</h3>
@@ -94,6 +132,15 @@ function renderAnalytics() {
         <h3>Application timelines</h3>
         ${renderApplicationDurationBreakdown(apps)}
       </div>
+      <div class="panel panel-wide private-analytics-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>Interview timeline</h3>
+            <p class="meta">Applications that advanced to initial screening. Each bubble shows the planned interview date when available.</p>
+          </div>
+        </div>
+        ${renderInterviewScheduleTimeline(apps)}
+      </div>
       <div class="panel panel-wide document-coverage-panel">
         <h3>Document coverage</h3>
         <div class="stats-grid document-coverage-grid">
@@ -126,32 +173,44 @@ function renderFlowMap() {
   const applications = analyticsApplications();
   const isFitLayout = state.flowMapLayout === "fit";
   const usesCompanyAliases = state.flowMapPrivacyMode;
+  const isInterviewTimelineView = state.flowMapView === "interview-timeline";
+  const canDownloadPng = isInterviewTimelineView || isFitLayout;
   container.innerHTML = `
     <div class="flow-map-page">
       <div class="page-header flow-map-header">
         <div>
           <p class="eyebrow">Application routes</p>
-          <h2>${isFitLayout ? "One-page flow map" : "Detailed flow map"}</h2>
-          <p class="meta">${isFitLayout ? "Share-ready layout that uses the full page height without horizontal scrolling." : "Scrollable layout for inspecting individual routes in detail."}</p>
+          <h2>${isInterviewTimelineView ? "Interview timeline map" : isFitLayout ? "One-page flow map" : "Detailed flow map"}</h2>
+          <p class="meta">${isInterviewTimelineView ? "One route per application, with the submission, planned interview, and recorded outcome dates." : isFitLayout ? "Share-ready layout that uses the full page height without horizontal scrolling." : "Scrollable layout for inspecting individual routes in detail."}</p>
         </div>
         <div class="flow-map-actions">
-          <div class="flow-map-layout-toggle" aria-label="Flow map layout">
-            <button type="button" class="mini-button ${isFitLayout ? "is-active" : ""}" data-flow-map-layout="fit" aria-pressed="${isFitLayout}">Fit to one page</button>
-            <button type="button" class="mini-button ${!isFitLayout ? "is-active" : ""}" data-flow-map-layout="review" aria-pressed="${!isFitLayout}">Scrollable review</button>
+          <div class="flow-map-layout-toggle" aria-label="Map view">
+            <button type="button" class="mini-button ${!isInterviewTimelineView ? "is-active" : ""}" data-flow-map-view="flow" aria-pressed="${!isInterviewTimelineView}">Flow map</button>
+            <button type="button" class="mini-button ${isInterviewTimelineView ? "is-active" : ""}" data-flow-map-view="interview-timeline" aria-pressed="${isInterviewTimelineView}">Interview timeline</button>
           </div>
+          ${isInterviewTimelineView ? "" : `
+            <div class="flow-map-layout-toggle" aria-label="Flow map layout">
+              <button type="button" class="mini-button ${isFitLayout ? "is-active" : ""}" data-flow-map-layout="fit" aria-pressed="${isFitLayout}">Fit to one page</button>
+              <button type="button" class="mini-button ${!isFitLayout ? "is-active" : ""}" data-flow-map-layout="review" aria-pressed="${!isFitLayout}">Scrollable review</button>
+            </div>
+          `}
           <div class="flow-map-layout-toggle" aria-label="Company label privacy">
             <button type="button" class="mini-button ${!usesCompanyAliases ? "is-active" : ""}" data-flow-map-privacy="names" aria-pressed="${!usesCompanyAliases}">Full names</button>
             <button type="button" class="mini-button ${usesCompanyAliases ? "is-active" : ""}" data-flow-map-privacy="aliases" aria-pressed="${usesCompanyAliases}">Company aliases</button>
           </div>
+          <button type="button" class="mini-button flow-map-export-button" data-download-flow-png ${canDownloadPng ? "" : "disabled aria-disabled=\"true\" title=\"Switch to Fit to one page to download a PNG.\""}>Download PNG</button>
           <button type="button" class="mini-button" data-close-flow-map>Back to Analytics</button>
         </div>
       </div>
-      <div class="flow-map-canvas ${isFitLayout ? "flow-map-canvas-fit" : ""}">
-        ${renderFlowChart(applications, {
+      <div class="flow-map-canvas ${isFitLayout || isInterviewTimelineView ? "flow-map-canvas-fit" : ""}">
+        ${isInterviewTimelineView ? renderInterviewTimelineMap(applications, {
+          anonymizeCompanies: usesCompanyAliases,
+        }) : renderFlowChart(applications, {
           layout: state.flowMapLayout,
           anonymizeCompanies: usesCompanyAliases,
         })}
       </div>
+      <p class="flow-export-status" data-flow-export-status role="status" aria-live="polite"></p>
     </div>
   `;
 
@@ -169,6 +228,14 @@ function renderFlowMap() {
     });
   });
 
+  document.querySelectorAll("[data-flow-map-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.flowMapView = validFlowMapView(button.dataset.flowMapView);
+      pushHistoryState();
+      render();
+    });
+  });
+
   document.querySelectorAll("[data-flow-map-privacy]").forEach((button) => {
     button.addEventListener("click", () => {
       state.flowMapPrivacyMode = button.dataset.flowMapPrivacy === "aliases";
@@ -176,6 +243,155 @@ function renderFlowMap() {
       render();
     });
   });
+
+  document.querySelector("[data-download-flow-png]")?.addEventListener("click", () => {
+    downloadFlowMapPng();
+  });
+}
+
+async function downloadFlowMapPng() {
+  const button = document.querySelector("[data-download-flow-png]");
+  const flowSvg = document.querySelector("#flow-mapView .flow-chart-fit");
+  if (!button || button.disabled || !flowSvg) {
+    setFlowMapExportStatus("Switch to Fit to one page before downloading the map.");
+    return;
+  }
+
+  const dimensions = flowMapSvgDimensions(flowSvg.getAttribute("viewBox"));
+  if (!dimensions) {
+    setFlowMapExportStatus("The map could not be prepared for download. Please try again.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Preparing PNG…";
+  setFlowMapExportStatus("Preparing PNG…");
+
+  try {
+    const markup = flowMapPngMarkup(flowSvg, dimensions);
+    const sourceUrl = flowMapPngDataUrl(markup);
+    const image = await loadFlowMapPngImage(sourceUrl);
+    const scale = flowMapPngScale(dimensions);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(dimensions.width * scale);
+    canvas.height = Math.round(dimensions.height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable");
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const png = await canvasPngBlob(canvas);
+    triggerPngDownload(png, flowMapPngFilename());
+    setFlowMapExportStatus("PNG download started.");
+  } catch (error) {
+    console.error("Unable to export the Flow map PNG.", error);
+    setFlowMapExportStatus("The PNG could not be created. Please try again.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Download PNG";
+  }
+}
+
+function flowMapSvgDimensions(viewBox) {
+  const values = String(viewBox || "").trim().split(/\s+/).map(Number);
+  const width = values[2];
+  const height = values[3];
+  return Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0
+    ? { width, height }
+    : null;
+}
+
+function flowMapPngScale({ width, height }) {
+  return Math.min(3, Math.max(1, Math.floor(4800 / Math.max(width, height))));
+}
+
+function flowMapPngMarkup(flowSvg, dimensions) {
+  const copy = flowSvg.cloneNode(true);
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("width", String(dimensions.width));
+  copy.setAttribute("height", String(dimensions.height));
+  copy.removeAttribute("style");
+
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = flowMapExportStyle(flowMapExportPresentation(flowSvg));
+  copy.insertBefore(style, copy.firstChild);
+  return new XMLSerializer().serializeToString(copy);
+}
+
+function flowMapPngDataUrl(markup) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+}
+
+function flowMapExportPresentation(flowSvg) {
+  if (flowSvg.classList.contains("flow-chart-interview-timeline")) return "interview-timeline";
+  if (flowSvg.classList.contains("flow-chart-roomy")) return "roomy";
+  if (flowSvg.classList.contains("flow-chart-comfortable")) return "comfortable";
+  return "compact";
+}
+
+function flowMapExportStyle(presentation) {
+  const typography = {
+    roomy: { label: 28, detail: 24, count: 22 },
+    comfortable: { label: 16, detail: 13, count: 14 },
+    compact: { label: 14, detail: 11, count: 12 },
+    "interview-timeline": { label: 16, detail: 13, count: 13, date: 13 },
+  }[presentation] || { label: 14, detail: 11, count: 12 };
+
+  return `
+    text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .flow-link { opacity: 0.28; stroke-linecap: round; }
+    .flow-node { fill: #ffffff; stroke: #d9dedb; stroke-width: 1; }
+    .flow-node-label { fill: #1d2329; font-size: ${typography.label}px; font-weight: 800; dominant-baseline: alphabetic; }
+    .flow-node-detail { fill: #65717d; font-size: ${typography.detail}px; font-weight: 750; dominant-baseline: alphabetic; }
+    .flow-node-count { fill: #65717d; font-size: ${typography.count}px; font-weight: 800; dominant-baseline: alphabetic; }
+    .flow-node-date { fill: #65717d; font-size: ${typography.date || typography.detail}px; font-weight: 750; dominant-baseline: alphabetic; }
+    .timeline-map-node-submitted { fill: #f4f8fd; stroke: #cad8ea; }
+    .timeline-map-node-interview { fill: #fff9e8; stroke: #f0d68b; }
+    .timeline-map-node-rejected { fill: #fcf1ef; stroke: #e3bbb5; }
+    .timeline-map-node-abandoned { fill: #f3f5f6; stroke: #cfd6da; }
+  `;
+}
+
+function loadFlowMapPngImage(sourceUrl) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("The exported map image could not be loaded"));
+    image.src = sourceUrl;
+  });
+}
+
+function canvasPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("The PNG could not be encoded"));
+    }, "image/png");
+  });
+}
+
+function triggerPngDownload(blob, filename) {
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+}
+
+function flowMapPngFilename(dateString = localDateInput()) {
+  return state.flowMapView === "interview-timeline"
+    ? `job-flow-interview-timeline-${dateString}.png`
+    : `job-flow-one-page-${dateString}.png`;
+}
+
+function setFlowMapExportStatus(message) {
+  const status = document.querySelector("[data-flow-export-status]");
+  if (status) status.textContent = message;
 }
 
 function renderBars(counts, max) {
@@ -243,8 +459,15 @@ function renderSalaryAnalytics(salary) {
 function renderApplicationDurationBreakdown(applications) {
   const allRows = applications
     .filter(matchesTimelineStatusFilter)
-    .map((app) => ({ app, steps: applicationFlowRoute(app) }))
-    .sort((a, b) => compareApplicationsForList(a.app, b.app));
+    .map((app) => {
+      const steps = applicationFlowRoute(app);
+      return {
+        app,
+        steps,
+        interviewCount: steps.filter((step) => step.phase === "interview").length,
+      };
+    })
+    .sort(compareApplicationTimelineRows);
   const maxPage = Math.max(0, Math.ceil(allRows.length / TIMELINE_PAGE_SIZE) - 1);
   if (state.timelinePage > maxPage) state.timelinePage = maxPage;
 
@@ -258,6 +481,248 @@ function renderApplicationDurationBreakdown(applications) {
     </div>` : `<p class="empty">No applications match this status yet.</p>`}
     ${renderTimelinePagination(allRows.length, pageStart, rows.length)}
   `;
+}
+
+function renderInterviewScheduleTimeline(applications) {
+  const rows = interviewScheduleTimelineRows(applications);
+  if (!rows.length) return `<p class="empty">No recorded interviews yet.</p>`;
+
+  return `
+    <div class="interview-schedule-list">
+      ${rows.map((row) => {
+        const stage = applicationStage(row.app);
+        return `
+          <article
+            class="interview-schedule-row timeline-row-link"
+            role="button"
+            tabindex="0"
+            data-timeline-application="${escapeHtml(row.app.id)}"
+            aria-label="${escapeHtml(`Open ${row.app.companyName} ${row.app.jobTitle}`)}"
+          >
+            <div class="timeline-row-summary">
+              <h3>${escapeHtml(row.app.jobTitle)}</h3>
+              <p class="timeline-row-meta">
+                <span class="employer-badge">${escapeHtml(row.app.companyName)}</span>
+                <span class="timeline-status-pill ${stageClass(stage)}">${escapeHtml(flowOutcomeLabel(stage))}</span>
+                <span class="interview-duration-chip">${escapeHtml(interviewProcessDurationLabel(row.duration))}</span>
+              </p>
+            </div>
+            <div class="interview-schedule-scroll" aria-label="${escapeHtml(`${row.app.jobTitle} interview dates`)}">
+              <div class="interview-schedule-track">
+                <span class="interview-schedule-entry">
+                  <span class="interview-schedule-marker interview-schedule-marker-submitted">Application submitted</span>
+                  <span class="interview-schedule-date">${escapeHtml(formatDate(row.submittedDate))}</span>
+                </span>
+                ${row.interviews.map((interview) => `
+                  <span class="interview-schedule-entry">
+                    <span class="interview-schedule-marker">Interview ${interview.round}</span>
+                    <span class="interview-schedule-date">${escapeHtml(formatDate(interview.date))}</span>
+                  </span>
+                `).join("")}
+                ${row.rejection ? `
+                  <span class="interview-schedule-entry">
+                    <span class="interview-schedule-marker interview-schedule-marker-rejected">Rejected</span>
+                    <span class="interview-schedule-date">${escapeHtml(formatDate(row.rejection.date))}</span>
+                  </span>
+                ` : ""}
+                ${row.abandonment ? `
+                  <span class="interview-schedule-entry">
+                    <span class="interview-schedule-marker interview-schedule-marker-abandoned">Abandoned</span>
+                    <span class="interview-schedule-date">${escapeHtml(formatDate(row.abandonment.date))}</span>
+                  </span>
+                ` : ""}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function interviewScheduleTimelineRows(applications) {
+  return applications
+    .map((app) => {
+      const interviews = interviewScheduleEventsFor(app);
+      return {
+        app,
+        interviews,
+        submittedDate: applicationStartDate(app),
+        duration: interviewProcessDuration(app),
+        rejection: interviewTimelineRejection(app),
+        abandonment: interviewTimelineAbandonment(app),
+      };
+    })
+    .filter((row) => row.interviews.length)
+    .sort((left, right) => {
+      const firstDateDifference = left.interviews[0].date.localeCompare(right.interviews[0].date);
+      if (firstDateDifference) return firstDateDifference;
+      return `${left.app.companyName} ${left.app.jobTitle}`.localeCompare(`${right.app.companyName} ${right.app.jobTitle}`);
+    });
+}
+
+function interviewProcessDuration(application, today = localDateInput()) {
+  const submittedDate = applicationStartDate(application);
+  const stage = applicationStage(application);
+  const isOngoing = !isClosed(stage);
+  const terminalDate = interviewTimelineTerminalDate(application);
+  const endDate = isOngoing ? today : terminalDate || lastActivityDate(application.id) || today;
+  return {
+    days: submittedDate && endDate ? Math.max(0, daysBetween(submittedDate, endDate)) : 0,
+    isOngoing,
+  };
+}
+
+function interviewTimelineTerminalDate(application) {
+  const terminalTypes = ["offer_accepted", "rejected", "abandoned_no_response"];
+  const terminalEvent = visibleEvents(eventsFor(application.id))
+    .filter((event) => terminalTypes.includes(event.type))
+    .sort((left, right) => `${right.occurredAt}-${right.createdAt || ""}`.localeCompare(`${left.occurredAt}-${left.createdAt || ""}`))[0];
+  return dateOnly(terminalEvent?.occurredAt);
+}
+
+function interviewTimelineRejection(application) {
+  return interviewTimelineEventOfType(application, "rejected");
+}
+
+function interviewTimelineAbandonment(application) {
+  return interviewTimelineEventOfType(application, "abandoned_no_response");
+}
+
+function interviewTimelineEventOfType(application, type) {
+  const event = visibleEvents(eventsFor(application.id))
+    .filter((candidate) => candidate.type === type)
+    .sort((left, right) => `${right.occurredAt}-${right.createdAt || ""}`.localeCompare(`${left.occurredAt}-${left.createdAt || ""}`))[0];
+  const date = dateOnly(event?.occurredAt);
+  return date ? { id: event.id, date } : null;
+}
+
+function interviewProcessDurationLabel(duration) {
+  const days = duration.days;
+  return `${days} day${days === 1 ? "" : "s"} ${duration.isOngoing ? "so far" : "total"}`;
+}
+
+function interviewScheduleEventsFor(application) {
+  const events = visibleEvents(eventsFor(application.id));
+  const scheduled = events
+    .filter((event) => event.type === "interview_scheduled" && interviewCompletionStatus(event, events) !== "cancelled")
+    .map((event) => ({
+      id: event.id,
+      date: dateOnly(event.scheduledFor || event.occurredAt),
+      createdAt: event.createdAt || "",
+    }))
+    .filter((event) => event.date);
+  const scheduledDates = new Set(scheduled.map((event) => event.date));
+  const standaloneCompleted = events
+    .filter((event) => event.type === "interview_completed")
+    .map((event) => ({
+      id: event.id,
+      date: dateOnly(event.occurredAt),
+      createdAt: event.createdAt || "",
+    }))
+    .filter((event) => event.date && !scheduledDates.has(event.date));
+
+  return [...scheduled, ...standaloneCompleted]
+    .sort((left, right) => `${left.date}-${left.createdAt}-${left.id}`.localeCompare(`${right.date}-${right.createdAt}-${right.id}`))
+    .map((event, index) => ({ ...event, round: index + 1 }));
+}
+
+function renderInterviewTimelineMap(applications, options = {}) {
+  const routes = buildInterviewTimelineMapRoutes(applications, options);
+  if (!routes.length) return `<p class="empty">No recorded interviews yet.</p>`;
+
+  const nodeWidth = 224;
+  const nodeHeight = 112;
+  const columnGap = 68;
+  const rowGap = 38;
+  const inset = 40;
+  const maxSteps = Math.max(...routes.map((route) => route.steps.length));
+  const chartWidth = Math.max(1120, inset * 2 + maxSteps * nodeWidth + Math.max(0, maxSteps - 1) * columnGap);
+  const chartHeight = Math.max(280, inset * 2 + routes.length * nodeHeight + Math.max(0, routes.length - 1) * rowGap);
+
+  const links = routes.flatMap((route, rowIndex) => route.steps.slice(1).map((step, stepIndex) => {
+    const sourceX = inset + stepIndex * (nodeWidth + columnGap) + nodeWidth;
+    const targetX = inset + (stepIndex + 1) * (nodeWidth + columnGap);
+    const centerY = inset + rowIndex * (nodeHeight + rowGap) + nodeHeight / 2;
+    const curve = Math.max(36, columnGap * 0.72);
+    const color = step.kind === "rejected" ? "#b95d54" : step.kind === "abandoned" ? "#65717d" : step.kind === "interview" ? "#c7922f" : "#315b8f";
+    return `<path class="flow-link timeline-map-link" d="M ${sourceX} ${centerY} C ${sourceX + curve} ${centerY}, ${targetX - curve} ${centerY}, ${targetX} ${centerY}" stroke="${color}" stroke-width="4" fill="none"><title>${escapeHtml(`${route.displayCompany}: ${route.steps[stepIndex].label} to ${step.label}`)}</title></path>`;
+  }));
+  const nodes = routes.flatMap((route, rowIndex) => route.steps.map((step, stepIndex) => {
+    const x = inset + stepIndex * (nodeWidth + columnGap);
+    const y = inset + rowIndex * (nodeHeight + rowGap);
+    const labelLines = interviewTimelineMapLabelLines(step.label);
+    const labelY = y + 31;
+    const title = [step.label, step.detail, step.duration, step.date ? formatDate(step.date) : ""].filter(Boolean).join(" · ");
+    return `
+      <g class="timeline-map-node-group">
+        <title>${escapeHtml(title)}</title>
+        <rect class="flow-node timeline-map-node timeline-map-node-${step.kind}" x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" rx="10" />
+        <text class="flow-node-label" x="${x + 16}" y="${labelY}">${labelLines.map((line, lineIndex) => `<tspan x="${x + 16}" dy="${lineIndex ? 18 : 0}">${escapeHtml(line)}</tspan>`).join("")}</text>
+        ${step.detail ? `<text class="flow-node-detail" x="${x + 16}" y="${y + 75}">${escapeHtml(truncateLabel(step.detail, 28))}</text>` : ""}
+        ${step.date ? `<text class="flow-node-date" x="${x + 16}" y="${y + 94}">${escapeHtml(formatDate(step.date))}</text>` : ""}
+        ${step.duration ? `<text class="flow-node-duration" x="${x + nodeWidth - 16}" y="${y + 94}" text-anchor="end">${escapeHtml(step.duration)}</text>` : ""}
+      </g>
+    `;
+  }));
+  const caption = options.anonymizeCompanies
+    ? "Company names are replaced with generated aliases. Each route begins with its application date and ends with a recorded rejection or abandonment date when one exists."
+    : "Each route begins with its application date and ends with a recorded rejection or abandonment date when one exists. Interview dates are planned dates when recorded.";
+
+  return `
+    <div class="flow-wrapper interview-timeline-map-wrapper">
+      <div class="flow-scroll flow-scroll-fit">
+        <svg class="chart-svg flow-chart flow-chart-fit flow-chart-interview-timeline" viewBox="0 0 ${chartWidth} ${chartHeight}" style="--flow-width: ${chartWidth}px" role="img" aria-label="Interview timeline map with ${routes.length} application routes, including application, interview, and recorded outcome dates">
+          ${links.join("")}
+          ${nodes.join("")}
+        </svg>
+      </div>
+      <p class="flow-caption">${caption}</p>
+    </div>
+  `;
+}
+
+function buildInterviewTimelineMapRoutes(applications, options = {}) {
+  const companyAliases = options.anonymizeCompanies ? flowCompanyAliases(applications) : null;
+  return interviewScheduleTimelineRows(applications).map((row) => {
+    const displayCompany = flowCompanyDisplayName(row.app, companyAliases);
+    return {
+      ...row,
+      displayCompany,
+      steps: [
+        {
+          kind: "submitted",
+          label: "Application submitted",
+          detail: displayCompany,
+          date: row.submittedDate,
+          duration: interviewProcessDurationLabel(row.duration),
+        },
+        ...row.interviews.map((interview) => ({
+          kind: "interview",
+          label: `Interview ${interview.round}`,
+          detail: displayCompany,
+          date: interview.date,
+        })),
+        ...(row.rejection ? [{
+          kind: "rejected",
+          label: "Rejected",
+          detail: displayCompany,
+          date: row.rejection.date,
+        }] : []),
+        ...(row.abandonment ? [{
+          kind: "abandoned",
+          label: "Abandoned",
+          detail: displayCompany,
+          date: row.abandonment.date,
+        }] : []),
+      ],
+    };
+  });
+}
+
+function interviewTimelineMapLabelLines(label) {
+  if (label === "Application submitted") return ["Application", "submitted"];
+  return [label];
 }
 
 function renderTimelineRouteRow(row) {
@@ -324,21 +789,50 @@ function renderTimelineStatusFilter(count) {
 
   return `
     <div class="timeline-filter-bar">
-      <div class="timeline-filter" role="group" aria-label="Timeline status filter">
-        ${options.map(([value, label]) => `
-          <button
-            type="button"
-            class="timeline-filter-button ${state.timelineStatusFilter === value ? "active" : ""}"
-            data-timeline-filter="${value}"
-            aria-pressed="${state.timelineStatusFilter === value}"
-          >
-            ${label}
-          </button>
-        `).join("")}
+      <div class="timeline-filter-actions">
+        <div class="timeline-filter" role="group" aria-label="Timeline status filter">
+          ${options.map(([value, label]) => `
+            <button
+              type="button"
+              class="timeline-filter-button ${state.timelineStatusFilter === value ? "active" : ""}"
+              data-timeline-filter="${value}"
+              aria-pressed="${state.timelineStatusFilter === value}"
+            >
+              ${label}
+            </button>
+          `).join("")}
+        </div>
+        <label class="timeline-sort-control">
+          <span>Sort</span>
+          <select id="timelineSort" aria-label="Sort application timelines">
+            <option value="latest-activity" ${state.timelineSort === "latest-activity" ? "selected" : ""}>Latest activity</option>
+            <option value="first-applied" ${state.timelineSort === "first-applied" ? "selected" : ""}>First applied</option>
+            <option value="most-interviews" ${state.timelineSort === "most-interviews" ? "selected" : ""}>Most interviews</option>
+          </select>
+        </label>
       </div>
       <p>${count} ${count === 1 ? "application" : "applications"}</p>
     </div>
   `;
+}
+
+function compareApplicationTimelineRows(left, right) {
+  if (state.timelineSort === "first-applied") {
+    return compareApplicationStartDates(left.app, right.app);
+  }
+  if (state.timelineSort === "most-interviews") {
+    const interviewDifference = right.interviewCount - left.interviewCount;
+    if (interviewDifference) return interviewDifference;
+    return compareApplicationStartDates(left.app, right.app);
+  }
+  return compareApplicationsForList(left.app, right.app);
+}
+
+function compareApplicationStartDates(left, right) {
+  const leftDate = applicationStartDate(left) || "9999-12-31";
+  const rightDate = applicationStartDate(right) || "9999-12-31";
+  if (leftDate !== rightDate) return leftDate.localeCompare(rightDate);
+  return `${left.companyName} ${left.jobTitle}`.localeCompare(`${right.companyName} ${right.jobTitle}`);
 }
 
 function matchesTimelineStatusFilter(app) {
@@ -386,6 +880,13 @@ function bindAnalyticsControls() {
       replaceHistoryState();
       renderAnalytics();
     });
+  });
+
+  document.getElementById("timelineSort")?.addEventListener("change", (event) => {
+    state.timelineSort = validTimelineSort(event.target.value);
+    state.timelinePage = 0;
+    replaceHistoryState();
+    renderAnalytics();
   });
 
   document.querySelectorAll("[data-timeline-page]").forEach((button) => {
@@ -495,6 +996,232 @@ function conversionMetrics(applications, events) {
     abandoned: applications.filter((app) => applicationStage(app) === "Abandoned" || appIdsWithAbandonedEvents.has(app.id)).length,
     withdrawn: applications.filter((app) => applicationStage(app) === "Withdrawn").length,
   };
+}
+
+const PIPELINE_STATES = [
+  { id: "awaiting_review", label: "Awaiting review", color: "#315b8f" },
+  { id: "active_interviews", label: "Active interviews", color: "#c7922f" },
+  { id: "offer", label: "Offer", color: "#2f6f5e" },
+  { id: "accepted", label: "Accepted", color: "#24735c" },
+  { id: "rejected", label: "Rejected", color: "#b95d54" },
+  { id: "abandoned", label: "Abandoned", color: "#65717d" },
+  { id: "withdrawn", label: "Withdrawn", color: "#6f5d8c" },
+];
+
+function privateAnalyticsMetrics(applications) {
+  return {
+    inventory: pipelineInventory(applications),
+    aging: pipelineAging(applications),
+    sources: sourceEffectiveness(applications),
+    timing: stageTimingMetrics(applications),
+  };
+}
+
+function pipelineInventory(applications) {
+  const counts = Object.fromEntries(PIPELINE_STATES.map((state) => [state.id, 0]));
+  applications.forEach((application) => {
+    counts[currentPipelineState(application)] += 1;
+  });
+  return PIPELINE_STATES.map((state) => ({ ...state, count: counts[state.id] }));
+}
+
+function currentPipelineState(application) {
+  const stage = applicationStage(application);
+  if (stage === "Accepted") return "accepted";
+  if (stage === "Rejected") return "rejected";
+  if (stage === "Abandoned") return "abandoned";
+  if (stage === "Withdrawn") return "withdrawn";
+  if (stage === "Offer") return "offer";
+  if (["Recruiter Screen", "Technical Screen", "Final Interview"].includes(stage)) return "active_interviews";
+
+  const hasInterview = visibleEvents(eventsFor(application.id)).some((event) => (
+    event.type === "interview_completed"
+    || (event.type === "interview_scheduled" && interviewCompletionStatus(event) !== "cancelled")
+  ));
+  return hasInterview ? "active_interviews" : "awaiting_review";
+}
+
+function pipelineAging(applications) {
+  const activeStates = new Set(["awaiting_review", "active_interviews", "offer"]);
+  const grouped = PIPELINE_STATES
+    .filter((state) => activeStates.has(state.id))
+    .map((state) => ({ ...state, ages: [] }));
+  const groupById = new Map(grouped.map((state) => [state.id, state]));
+
+  applications.forEach((application) => {
+    const group = groupById.get(currentPipelineState(application));
+    if (group) group.ages.push(Math.max(0, daysSince(applicationStartDate(application))));
+  });
+
+  return grouped.map((state) => ({
+    ...state,
+    count: state.ages.length,
+    median: medianNumber(state.ages),
+    oldest: state.ages.length ? Math.max(...state.ages) : 0,
+  }));
+}
+
+function sourceEffectiveness(applications) {
+  const groups = new Map();
+
+  applications.forEach((application) => {
+    const label = applicationPathLabel(application);
+    const group = groups.get(label) || { label, count: 0, interviewed: 0, active: 0 };
+    const events = visibleEvents(eventsFor(application.id));
+    const hasInterview = events.some((event) => (
+      event.type === "interview_completed"
+      || (event.type === "interview_scheduled" && interviewCompletionStatus(event) !== "cancelled")
+    ));
+    const currentState = currentPipelineState(application);
+    group.count += 1;
+    if (hasInterview) group.interviewed += 1;
+    if (["awaiting_review", "active_interviews", "offer"].includes(currentState)) group.active += 1;
+    groups.set(label, group);
+  });
+
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      interviewRate: percentage(group.interviewed, group.count),
+      activeRate: percentage(group.active, group.count),
+    }))
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+}
+
+function stageTimingMetrics(applications) {
+  const firstInterviewDays = [];
+  const recordedOutcomeDays = [];
+
+  applications.forEach((application) => {
+    const startDate = applicationStartDate(application);
+    const events = visibleEvents(eventsFor(application.id));
+    const firstInterview = events
+      .filter((event) => event.type === "interview_completed" || (event.type === "interview_scheduled" && interviewCompletionStatus(event) !== "cancelled"))
+      .map((event) => dateOnly(event.scheduledFor || event.occurredAt))
+      .filter(Boolean)
+      .sort()[0];
+    const firstOutcome = events
+      .filter((event) => ["rejected", "abandoned_no_response", "offer_accepted"].includes(event.type))
+      .map((event) => dateOnly(event.occurredAt))
+      .filter(Boolean)
+      .sort()[0];
+
+    const interviewDays = daysFromStart(startDate, firstInterview);
+    const outcomeDays = daysFromStart(startDate, firstOutcome);
+    if (interviewDays !== null) firstInterviewDays.push(interviewDays);
+    if (outcomeDays !== null) recordedOutcomeDays.push(outcomeDays);
+  });
+
+  return {
+    firstInterview: timingSeries(firstInterviewDays),
+    recordedOutcome: timingSeries(recordedOutcomeDays),
+  };
+}
+
+function daysFromStart(startDate, endDate) {
+  if (!startDate || !endDate) return null;
+  const days = daysBetween(startDate, endDate);
+  return Number.isFinite(days) && days >= 0 ? days : null;
+}
+
+function timingSeries(days) {
+  return {
+    count: days.length,
+    median: medianNumber(days),
+    buckets: [
+      { label: "0–7d", count: days.filter((day) => day <= 7).length },
+      { label: "8–14d", count: days.filter((day) => day >= 8 && day <= 14).length },
+      { label: "15–30d", count: days.filter((day) => day >= 15 && day <= 30).length },
+      { label: "31+d", count: days.filter((day) => day >= 31).length },
+    ],
+  };
+}
+
+function medianNumber(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+function percentage(numerator, denominator) {
+  return denominator ? Math.round((numerator / denominator) * 100) : 0;
+}
+
+function renderPipelineFunnel(inventory, total) {
+  if (!total) return `<p class="empty">No applications in the selected range.</p>`;
+  return `
+    <div class="pipeline-funnel" role="list" aria-label="Current pipeline inventory totaling ${total} applications">
+      ${inventory.map((state) => {
+        const share = percentage(state.count, total);
+        return `
+          <div class="pipeline-funnel-row" role="listitem">
+            <div class="pipeline-funnel-label"><span>${escapeHtml(state.label)}</span><strong>${state.count}</strong></div>
+            <div class="pipeline-funnel-track" aria-hidden="true"><span style="width:${Math.max(state.count ? 6 : 0, share)}%; background:${state.color}"></span></div>
+            <span class="pipeline-funnel-share">${share}%</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderPipelineAging(rows) {
+  const greatestAge = Math.max(1, ...rows.map((row) => row.oldest));
+  return `
+    <div class="aging-chart" role="list" aria-label="Active pipeline aging">
+      ${rows.map((row) => `
+        <div class="aging-row" role="listitem">
+          <div class="aging-row-heading"><span>${escapeHtml(row.label)}</span><strong>${row.count}</strong></div>
+          <div class="aging-track" aria-hidden="true"><span style="width:${(row.oldest / greatestAge) * 100}%; background:${row.color}"></span></div>
+          <p class="meta">Median ${row.count ? `${row.median}d` : "—"} · Oldest ${row.count ? `${row.oldest}d` : "—"}</p>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderSourceEffectiveness(rows) {
+  if (!rows.length) return `<p class="empty">No source data in the selected range.</p>`;
+  return `
+    <div class="source-effectiveness" role="list" aria-label="Application path effectiveness">
+      ${rows.map((row) => `
+        <div class="source-effectiveness-row" role="listitem">
+          <div class="source-effectiveness-heading"><strong>${escapeHtml(row.label)}</strong><span class="meta">${row.count} application${row.count === 1 ? "" : "s"}</span></div>
+          <div class="source-rate-group">
+            <div><span>Reached interview</span><strong>${row.interviewRate}%</strong><div class="source-rate-track" aria-hidden="true"><span class="source-rate-interview" style="width:${row.interviewRate}%"></span></div></div>
+            <div><span>Still active</span><strong>${row.activeRate}%</strong><div class="source-rate-track" aria-hidden="true"><span class="source-rate-active" style="width:${row.activeRate}%"></span></div></div>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderStageTiming(metrics) {
+  return `
+    <div class="stage-timing-grid">
+      ${renderTimingSeries("To first interview", metrics.firstInterview, "#c7922f")}
+      ${renderTimingSeries("To recorded outcome", metrics.recordedOutcome, "#65717d")}
+    </div>
+  `;
+}
+
+function renderTimingSeries(label, series, color) {
+  const largestBucket = Math.max(1, ...series.buckets.map((bucket) => bucket.count));
+  return `
+    <section class="timing-series" aria-label="${escapeHtml(label)} timing">
+      <div class="timing-series-heading"><strong>${escapeHtml(label)}</strong><span class="meta">${series.count ? `Median ${series.median}d · ${series.count} recorded` : "No recorded dates"}</span></div>
+      <div class="timing-buckets">
+        ${series.buckets.map((bucket) => `
+          <div class="timing-bucket">
+            <div class="timing-bucket-bar" aria-hidden="true"><span style="height:${(bucket.count / largestBucket) * 100}%; background:${color}"></span></div>
+            <strong>${bucket.count}</strong><span>${bucket.label}</span>
+          </div>
+        `).join("")}
+      </div>
+    </section>
+  `;
 }
 
 function pipelineCadenceMetrics(applications) {
@@ -669,15 +1396,15 @@ function renderFlowChart(applications, options = {}) {
   nodes.forEach((node) => { node.flowPresentation = flowPresentation; });
   const links = layoutFlowLinks(nodes, flow.links, linkUnit, portGap, chartHeight, activeLinkStyle);
   const caption = anonymizeCompanies
-    ? "Company names and role titles are replaced with generated aliases for safer sharing. Aliases stay consistent within this map: Company A through Company Z, then Company AA, Company AB, and so on."
+    ? "Company names and role titles are replaced with generated aliases for safer sharing. Aliases stay consistent within this map: Company A through Company Z, then Company AA, Company AB, and so on. Advanced to initial screening counts every process with a recorded, non-cancelled interview, including processes later rejected or abandoned."
     : fitToPage
     ? "One-page view spreads each stage across the full height of the page. Use it for screenshots, printing, and sharing; switch to Scrollable review to inspect individual routes more closely."
-    : "Each band follows recorded application progress. Hover a band to see the applications it represents; interview stages are numbered, while completed interviews remain in Application timelines.";
+    : "Advanced to initial screening counts every process with a recorded, non-cancelled interview, including processes later rejected or abandoned. Hover a band to see the applications it represents; interview stages are numbered, while completed interviews remain in Application timelines.";
 
   return `
     <div class="flow-wrapper">
       <div class="flow-scroll ${fitToPage ? "flow-scroll-fit" : ""}">
-        <svg class="chart-svg flow-chart ${detailed ? "flow-chart-detailed" : ""} ${fitToPage ? `flow-chart-fit flow-chart-${flowPresentation}` : ""}" viewBox="0 0 ${chartWidth} ${chartHeight}" style="--flow-width: ${chartWidth}px" role="img" aria-label="${fitToPage ? "Application Flow map, fit to one page" : "Application Flow map"}">
+        <svg class="chart-svg flow-chart ${detailed ? "flow-chart-detailed" : ""} ${fitToPage ? `flow-chart-fit flow-chart-${flowPresentation}` : ""}" viewBox="0 0 ${chartWidth} ${chartHeight}" style="--flow-width: ${chartWidth}px" role="img" aria-label="${fitToPage ? "Application Flow map, fit to one page" : "Application Flow map"}. Advanced to initial screening counts every process with a recorded, non-cancelled interview, including terminal outcomes.">
           ${links.map(renderFlowLink).join("")}
           ${nodes.map(renderFlowNode).join("")}
         </svg>
@@ -727,7 +1454,7 @@ function flowFitSizing(presentation) {
 }
 
 const FLOW_MILESTONES = {
-  in_progress: { id: "in_progress", label: "In progress", phase: "progress", order: 0 },
+  in_progress: { id: "in_progress", label: "Advanced to initial screening", phase: "progress", order: 0 },
   offer_received: { label: "Offer received", phase: "offer", order: 0 },
   rejected: { label: "Rejected", phase: "outcome", order: 0 },
   offer_accepted: { label: "Accepted", phase: "outcome", order: 1 },
@@ -742,14 +1469,13 @@ function buildApplicationFlow(applications, options = {}) {
   const nodeById = new Map();
   const linkById = new Map();
   const companyAliases = options.anonymizeCompanies ? flowCompanyAliases(applications) : null;
-  let currentInProgressCount = 0;
+  let advancedToInitialScreeningCount = 0;
 
   applications.forEach((app) => {
     const displayCompany = flowCompanyDisplayName(app, companyAliases);
     const route = applicationFlowRoute(app, { displayCompany });
-    const reachesInProgress = route.some((node) => node.id === "in_progress");
-    const hasFinalOutcome = route.some((node) => node.phase === "outcome");
-    if (reachesInProgress && !hasFinalOutcome) currentInProgressCount += 1;
+    const reachedInitialScreening = route.some((node) => node.phase === "interview");
+    if (reachedInitialScreening) advancedToInitialScreeningCount += 1;
     route.forEach((node) => nodeById.set(node.id, node));
 
     route.slice(1).forEach((target, index) => {
@@ -782,7 +1508,7 @@ function buildApplicationFlow(applications, options = {}) {
     return {
       ...node,
       column: flowNodeColumn(node, maximumInterviewStep),
-      value: node.id === "in_progress" ? currentInProgressCount : Math.max(incoming, outgoing),
+      value: node.id === "in_progress" ? advancedToInitialScreeningCount : Math.max(incoming, outgoing),
     };
   });
 
@@ -800,12 +1526,9 @@ function applicationFlowRoute(app, options = {}) {
   ];
   const stage = applicationStage(app);
   const outcome = latestFlowOutcome(app, eventTypes, stage);
-  const interviews = events
-    .filter((event) => event.type === "interview_scheduled" && interviewCompletionStatus(event, events) !== "cancelled")
-    .sort((a, b) => `${a.scheduledFor || a.occurredAt}-${a.createdAt || ""}-${a.id || ""}`.localeCompare(`${b.scheduledFor || b.occurredAt}-${b.createdAt || ""}-${b.id || ""}`));
-  const isDirectExit = Boolean(outcome) && !interviews.length;
+  const interviews = interviewScheduleEventsFor(app);
 
-  if (!isDirectExit) route.push({ ...FLOW_MILESTONES.in_progress, date: progressFlowDate(events, submittedDate) });
+  if (interviews.length) route.push({ ...FLOW_MILESTONES.in_progress, date: progressFlowDate(events, submittedDate) });
   interviews.forEach((event, index) => {
     const round = index + 1;
     route.push({
@@ -813,7 +1536,7 @@ function applicationFlowRoute(app, options = {}) {
       label: `Interview ${round}`,
       detail: options.displayCompany || app.companyName,
       phase: "interview",
-      date: dateOnly(event.scheduledFor || event.occurredAt),
+      date: event.date,
       interviewRound: round,
       applicationId: app.id,
       flowOutcome: outcome,
@@ -1256,7 +1979,7 @@ function renderFlowNode(node) {
 
 function flowNodeLabelLines(label) {
   return {
-    "In progress": ["In", "progress"],
+    "Advanced to initial screening": ["Advanced to", "initial screening"],
     "Offer received": ["Offer", "received"],
     Headhunter: ["Head", "hunter"],
   }[label] || [truncateLabel(label, 18)];

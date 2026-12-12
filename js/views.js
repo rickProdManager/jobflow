@@ -444,7 +444,7 @@ function renderGuide() {
       <details>
         <summary>How to read and share the Flow map</summary>
         <div class="guide-detail-copy">
-          <p>Each path represents one application. Interview boxes are numbered in order for that application. A process that is rejected or abandoned after interviews keeps its own route to that outcome.</p>
+          <p>Each path represents one application. <strong>Advanced to initial screening</strong> means the application moved beyond initial submission; it is not a current-status count. Interview boxes are numbered in order for that application. A process that is rejected or abandoned after interviews keeps its own route to that outcome.</p>
           <p>Use <strong>Fit to one page</strong> for a complete screenshot, printout, or presentation. Use <strong>Scrollable review</strong> when a larger pipeline needs closer inspection.</p>
           <p>Select <strong>Company aliases</strong> before sharing publicly. It replaces company names and role titles with stable aliases within that map. Review the whole screenshot before publishing: privacy mode protects the map labels, not any other content outside the map.</p>
         </div>
